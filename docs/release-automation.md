@@ -77,5 +77,5 @@ request yourself. Nothing tags such a pull request, because `release-tag.yml` on
 - `current`: scheduled runs only. Fails when a newer liam release exists and no `release/v*` pull
   request is open for it.
 
-`head.yml` builds liam `main` from source (about 13 minutes). It runs for pull requests that touch
+`head.yml` builds liam `main` from source. It runs for pull requests that touch
 `Formula/**`, except `release/v*`, and on pushes to `main` that touch it, weekly, and by hand.
