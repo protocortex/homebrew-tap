@@ -5,8 +5,8 @@ class Liam < Formula
   # archive (liamd and liam). Do not edit
   # the url or sha256 by hand: .github/scripts/bump-formula.sh writes them from
   # the release's SHA256SUMS.
-  url "https://github.com/protocortex/liam/releases/download/v0.1.1/liam-v0.1.1-aarch64-apple-darwin-netinstall.tar.gz"
-  sha256 "f79e25dc0612641bca61a2495a54117778b7ae363c761fc425406fe5bc9f62ca"
+  url "https://github.com/protocortex/liam/releases/download/v0.2.0/liam-v0.2.0-aarch64-apple-darwin-netinstall.tar.gz"
+  sha256 "d18635352d09b0bb1945baa4b7605d3c7b7445039c4e5296c2d26c4a7a3714df"
   license "Apache-2.0"
 
   livecheck do
