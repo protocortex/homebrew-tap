@@ -71,11 +71,18 @@ class Liam < Formula
 
     # MCP initialize round trip over stdio. The mock embedder keeps it free of
     # model downloads, and the store lives in the test's temp directory. Stdio
-    # mode never runs automatic setup, only `liamd proxy` does.
+    # mode never runs automatic setup, only `liamd proxy` does. The key comes
+    # from a file because a CI runner cannot read the login keychain.
+    key_file = testpath/"liam.key"
+    key_file.binwrite(Random.bytes(32))
+    key_file.chmod(0600)
     (testpath/"liam.toml").write <<~TOML
       database_path = "#{testpath}/liam.db"
       [embedder]
       provider = "mock"
+      [encryption]
+      master_key = "file"
+      key_file = "#{key_file}"
     TOML
     request = {
       jsonrpc: "2.0",
