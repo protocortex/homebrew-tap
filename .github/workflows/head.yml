@@ -1,7 +1,6 @@
 name: head
 
-# Builds liam's main branch from source with cargo, `--features local,llama`.
-# llama.cpp compiles through CMake, so this takes about 13 minutes. It runs
+# Builds liam's main branch from source with cargo. It runs
 # when a pull request changes the formula, every week, after a push to main
 # that changes the formula, and by hand. A release pull request from the
 # release workflow skips it, because bump-formula.sh changes only the stable url
