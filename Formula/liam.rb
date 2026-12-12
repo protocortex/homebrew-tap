@@ -37,8 +37,13 @@ class Liam < Formula
 
   def caveats
     text = <<~EOS
-      Run `liam setup` to finish. It prepares ~/.liam, the key, the model and the
-      background job, and adds the Claude Code plugin when `claude` is installed.
+      Run `liam setup` to finish. It prepares ~/.liam, the key and the background
+      job, and adds the Claude Code plugin when `claude` is installed. liam runs
+      without an embedding model by default. `liam setup --with-model` downloads
+      the arctic model and turns it on.
+
+      Upgrading from v0.1? Run `liam setup` once. It keeps the arctic model for a
+      store built with it.
 
       `liam uninstall` removes liam but keeps your data.
       `liam uninstall --purge` removes everything, including the key.

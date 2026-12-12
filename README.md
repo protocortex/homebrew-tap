@@ -38,9 +38,10 @@ when that variable is set. Official taps are always trusted.
 
 ## After install
 
-Install never downloads the model. Run `liam setup` to finish. It prepares `~/.liam`, the key, the
-model and the background job, and adds the Claude Code plugin when `claude` is installed. Then
-point an MCP client at `liamd proxy`.
+Install never downloads the model. Run `liam setup` to finish. It prepares `~/.liam`, the key and
+the background job, and adds the Claude Code plugin when `claude` is installed. Then point an MCP
+client at `liamd proxy`. liam runs without an embedding model by default. `liam setup --with-model`
+downloads the arctic model and turns it on.
 
 ## Upgrade
 
@@ -51,6 +52,10 @@ brew upgrade liam
 
 `brew upgrade --fetch-HEAD liam` rebuilds a HEAD install from the latest main. Your
 `~/.liam` is never touched.
+
+After an upgrade from v0.1, run `liam setup` once. It writes `provider = "local"` into a
+`liam.toml` that names no provider when the store was built with the arctic model, so recall
+keeps using it.
 
 ## Uninstall
 
