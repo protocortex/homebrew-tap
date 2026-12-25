@@ -22,13 +22,15 @@ jobs:
       && startsWith(github.event.pull_request.head.ref, 'release/v')
       && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The gate wait below may take up to its timeout, 30 minutes.
+    timeout-minutes: 40
     # On the job, so only release runs queue here and a closed pull request
     # of another kind cannot cancel a pending one.
     concurrency:
       group: release-tag
       cancel-in-progress: false
     permissions:
+      checks: read # reads the release-gate check run
       contents: write
     steps:
       - name: Check out the merge commit
@@ -37,6 +39,41 @@ jobs:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
           fetch-depth: 2
           persist-credentials: false
+
+      # Tagging publishes the release, so the tag waits for the release gate of
+      # the merge commit. A check run that does not exist yet counts as pending.
+      - name: Wait for the release gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          GATE_NAME: release-gate
+          POLL_INTERVAL_SECONDS: "30"
+          POLL_TIMEOUT_SECONDS: "1800"
+        run: |
+          set -euo pipefail
+          deadline=$((SECONDS + POLL_TIMEOUT_SECONDS))
+          while true; do
+            run="$(gh api --paginate "repos/${REPO}/commits/${SHA}/check-runs" \
+              --jq ".check_runs[] | select(.name == \"${GATE_NAME}\")" \
+              | jq -s 'max_by(.id) // {}')"
+            status="$(jq -r '.status // "missing"' <<<"$run")"
+            conclusion="$(jq -r '.conclusion // empty' <<<"$run")"
+            if [ "$status" = completed ]; then
+              if [ "$conclusion" = success ]; then
+                echo "${GATE_NAME} passed on ${SHA}."
+                exit 0
+              fi
+              echo "::error::${GATE_NAME} ended with ${conclusion:-no conclusion} on ${SHA}. No tag was created." >&2
+              exit 1
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::${GATE_NAME} was ${status} on ${SHA} after ${POLL_TIMEOUT_SECONDS} seconds. No tag was created." >&2
+              exit 1
+            fi
+            echo "${GATE_NAME} is ${status} on ${SHA}. Checking again in ${POLL_INTERVAL_SECONDS} seconds."
+            sleep "$POLL_INTERVAL_SECONDS"
+          done
 
       - name: Tag and release
         env:
