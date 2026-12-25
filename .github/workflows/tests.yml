@@ -11,8 +11,10 @@ on:
 
 permissions: {}
 
+# A push to main keeps one run per commit, so a newer push never cancels the
+# run whose release-gate the tag workflow waits for.
 concurrency:
-  group: tests-${{ github.ref }}
+  group: tests-${{ github.ref }}${{ github.event_name == 'push' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -235,3 +237,36 @@ jobs:
           fi
           echo "::error::The formula is at ${current}, but liam ${latest} is released and no release pull request is open." >&2
           exit 1
+
+  # Both gates need always(): a failed job would skip them, and GitHub counts a
+  # skipped check as passed. A pull request skips the jobs its scope leaves out.
+  pr-gate:
+    name: pr-gate
+    if: always()
+    needs: [scope, release, syntax, bump-script]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: AmplifiedEngineer/workflows/ci/gate@049197f8b8458724343f414789b1269378b7619a # v0.8.1
+        with:
+          needs: ${{ toJSON(needs) }}
+          allow-skipped: "true"
+
+  # Users install from main, so a merge is a release. The tag workflow waits
+  # for the check named release-gate on the merge commit, so the preview name
+  # keeps runs of other events from satisfying it.
+  release-gate:
+    name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'release-gate' || 'release-gate (preview)' }}
+    # A release pull request skips the macOS jobs on purpose, so only a full
+    # run is gated. A failed `scope` leaves the output empty and still runs it.
+    if: always() && needs.scope.outputs.light != 'true'
+    needs: [scope, syntax, bump-script, install]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: AmplifiedEngineer/workflows/ci/gate@049197f8b8458724343f414789b1269378b7619a # v0.8.1
+        with:
+          needs: ${{ toJSON(needs) }}
+          allow-skipped: "false"
