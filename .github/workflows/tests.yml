@@ -11,8 +11,10 @@ on:
 
 permissions: {}
 
+# A push to main keeps one run per commit, so a newer push never cancels the
+# run whose release-gate the tag workflow waits for.
 concurrency:
-  group: tests-${{ github.ref }}
+  group: tests-${{ github.ref }}${{ github.event_name == 'push' && format('-{0}', github.sha) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -256,7 +258,9 @@ jobs:
   # keeps runs of other events from satisfying it.
   release-gate:
     name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'release-gate' || 'release-gate (preview)' }}
-    if: always()
+    # A release pull request skips the macOS jobs on purpose, so only a full
+    # run is gated. A failed `scope` leaves the output empty and still runs it.
+    if: always() && needs.scope.outputs.light != 'true'
     needs: [scope, syntax, bump-script, install]
     runs-on: ubuntu-latest
     timeout-minutes: 5

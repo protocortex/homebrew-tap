@@ -54,9 +54,12 @@ jobs:
           set -euo pipefail
           deadline=$((SECONDS + POLL_TIMEOUT_SECONDS))
           while true; do
-            run="$(gh api --paginate "repos/${REPO}/commits/${SHA}/check-runs" \
+            # One failed API call counts as pending, not as a failed release.
+            if ! run="$(gh api --paginate "repos/${REPO}/commits/${SHA}/check-runs" \
               --jq ".check_runs[] | select(.name == \"${GATE_NAME}\")" \
-              | jq -s 'max_by(.id) // {}')"
+              | jq -s 'max_by(.id) // {}')"; then
+              run='{}'
+            fi
             status="$(jq -r '.status // "missing"' <<<"$run")"
             conclusion="$(jq -r '.conclusion // empty' <<<"$run")"
             if [ "$status" = completed ]; then
