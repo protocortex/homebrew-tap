@@ -1,0 +1,51 @@
+# Runs after each tests run. It reruns the failed jobs when no runner picked up
+# a job, a setup step broke or a job timed out. A run where a build, lint or
+# test step failed stays red. While tests is red on main, one open issue says
+# so.
+
+name: ci-retry
+
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] checks out nothing and runs no code from the run it follows
+    workflows: [tests]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: ci-retry-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  rerun:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      reran: ${{ steps.rerun.outputs.reran }}
+    permissions:
+      actions: write # reruns the failed jobs
+    steps:
+      - id: rerun
+        uses: AmplifiedEngineer/workflows/ci/rerun@c3be72cd57f586e6be8d3d41900285dfcd41189d # v0.5.0
+
+  # A run that starts again is not reported yet, so the status waits for the
+  # rerun job and reads its output.
+  status:
+    needs: rerun
+    if: >-
+      always()
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read # reads the run and its jobs
+      contents: read # reads the main branch head
+      issues: write # keeps the "main is red" issue
+    steps:
+      - uses: AmplifiedEngineer/workflows/ci/main-status@c3be72cd57f586e6be8d3d41900285dfcd41189d # v0.5.0
+        with:
+          reran: ${{ needs.rerun.outputs.reran || 'false' }}
