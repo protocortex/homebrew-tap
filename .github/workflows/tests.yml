@@ -235,3 +235,34 @@ jobs:
           fi
           echo "::error::The formula is at ${current}, but liam ${latest} is released and no release pull request is open." >&2
           exit 1
+
+  # Both gates need always(): a failed job would skip them, and GitHub counts a
+  # skipped check as passed. A pull request skips the jobs its scope leaves out.
+  pr-gate:
+    name: pr-gate
+    if: always()
+    needs: [scope, release, syntax, bump-script]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: AmplifiedEngineer/workflows/ci/gate@c3be72cd57f586e6be8d3d41900285dfcd41189d # v0.5.0
+        with:
+          needs: ${{ toJSON(needs) }}
+          allow-skipped: "true"
+
+  # Users install from main, so a merge is a release. The tag workflow waits
+  # for the check named release-gate on the merge commit, so the preview name
+  # keeps runs of other events from satisfying it.
+  release-gate:
+    name: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'release-gate' || 'release-gate (preview)' }}
+    if: always()
+    needs: [scope, syntax, bump-script, install]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: AmplifiedEngineer/workflows/ci/gate@c3be72cd57f586e6be8d3d41900285dfcd41189d # v0.5.0
+        with:
+          needs: ${{ toJSON(needs) }}
+          allow-skipped: "false"
