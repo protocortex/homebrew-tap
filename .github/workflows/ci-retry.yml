@@ -29,7 +29,7 @@ jobs:
       actions: write # reruns the failed jobs
     steps:
       - id: rerun
-        uses: AmplifiedEngineer/workflows/ci/rerun@c3be72cd57f586e6be8d3d41900285dfcd41189d # v0.5.0
+        uses: AmplifiedEngineer/workflows/ci/rerun@049197f8b8458724343f414789b1269378b7619a # v0.8.1
 
   # A run that starts again is not reported yet, so the status waits for the
   # rerun job and reads its output.
@@ -46,6 +46,6 @@ jobs:
       contents: read # reads the main branch head
       issues: write # keeps the "main is red" issue
     steps:
-      - uses: AmplifiedEngineer/workflows/ci/main-status@c3be72cd57f586e6be8d3d41900285dfcd41189d # v0.5.0
+      - uses: AmplifiedEngineer/workflows/ci/main-status@049197f8b8458724343f414789b1269378b7619a # v0.8.1
         with:
           reran: ${{ needs.rerun.outputs.reran || 'false' }}
