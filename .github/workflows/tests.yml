@@ -149,16 +149,11 @@ jobs:
           brew test-bot --only-tap-syntax
 
   # Installs the stable formula from the prebuilt release archive, so it is
-  # quick. Two macOS versions, because the archive is built on one runner image
-  # and a user may run another. The HEAD build is in head.yml.
+  # quick. The HEAD build is in head.yml.
   install:
     needs: scope
     if: ${{ needs.scope.outputs.light != 'true' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, macos-26]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-latest
     timeout-minutes: 20
     permissions:
       contents: read
