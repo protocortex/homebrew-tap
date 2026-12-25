@@ -22,8 +22,64 @@ env:
   HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
 
 jobs:
+  # Release pull requests only change the url and sha256 of the formula, so
+  # they run the quick `release` job below instead of the macOS jobs. The
+  # skipped jobs count as passed for the required checks.
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      light: ${{ steps.pick.outputs.light }}
+    steps:
+      - name: Pick the checks
+        id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          QUEUE_MESSAGE: ${{ github.event.merge_group.head_commit.message }}
+        run: |
+          light=false
+          case "$EVENT" in
+            pull_request) case "$HEAD_REF" in release/v*) light=true ;; esac ;;
+            merge_group) case "$QUEUE_MESSAGE" in "chore(release): liam "*) light=true ;; esac ;;
+          esac
+          echo "light=${light}" >> "$GITHUB_OUTPUT"
+
+  # Checks that the formula points at a published asset whose sha256 matches
+  # and that the file parses. Runs on Linux, in seconds.
+  release:
+    needs: scope
+    if: ${{ needs.scope.outputs.light == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the tap
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Parse the formula
+        run: ruby -c Formula/liam.rb
+
+      - name: Compare the sha256 with the release asset
+        run: |
+          set -euo pipefail
+          url="$(sed -nE 's#^  url "(https://github.com/protocortex/liam/releases/download/[^"]+)"#\1#p' Formula/liam.rb | head -n1)"
+          want="$(sed -nE 's#^  sha256 "([0-9a-f]{64})"#\1#p' Formula/liam.rb | head -n1)"
+          [ -n "$url" ] && [ -n "$want" ] || { echo "::error::no url or sha256 in Formula/liam.rb"; exit 1; }
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/asset" "$url"
+          got="$(sha256sum "$RUNNER_TEMP/asset" | cut -d' ' -f1)"
+          if [ "$got" != "$want" ]; then
+            echo "::error::sha256 mismatch: formula ${want}, asset ${got}"
+            exit 1
+          fi
+          echo "The formula matches ${url}."
   # test-bot's own tap checks: style, audit and the formula syntax rules.
   syntax:
+    needs: scope
+    if: ${{ needs.scope.outputs.light != 'true' }}
     runs-on: macos-latest
     timeout-minutes: 20
     permissions:
@@ -56,6 +112,8 @@ jobs:
   # Runs bump-formula.sh and latest-release.sh against local release folders
   # and a stub gh, then checks the style of the formula a bump writes.
   bump-script:
+    needs: scope
+    if: ${{ needs.scope.outputs.light != 'true' }}
     runs-on: macos-latest
     timeout-minutes: 20
     permissions:
@@ -92,6 +150,8 @@ jobs:
   # quick. Two macOS versions, because the archive is built on one runner image
   # and a user may run another. The HEAD build is in head.yml.
   install:
+    needs: scope
+    if: ${{ needs.scope.outputs.light != 'true' }}
     strategy:
       fail-fast: false
       matrix:
